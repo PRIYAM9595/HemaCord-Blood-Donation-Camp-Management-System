@@ -15,14 +15,17 @@ export function createApp() {
 
   app.use(helmet());
   app.use(
-    cors({
-      origin(origin, callback) {
-        if (!origin || env.corsOrigins.includes(origin)) {
-          return callback(null, true);
-        }
-        return callback(new Error("Not allowed by CORS"));
-      },
-      credentials: true,
+    cors((req, callback) => {
+      const origin = req.headers.origin;
+      const host = req.headers.host;
+      const isSameHost =
+        origin && host && (origin === `https://${host}` || origin === `http://${host}`);
+      const isAllowed =
+        !origin ||
+        isSameHost ||
+        env.corsOrigins.includes(origin) ||
+        origin.endsWith(".vercel.app");
+      callback(null, { origin: isAllowed, credentials: true });
     }),
   );
   app.use(express.json({ limit: "1mb" }));
