@@ -2,7 +2,7 @@
 
 Full-stack web application built with **React + Vite** (frontend) and **Node.js + Express + Prisma + PostgreSQL** (backend).
 
-- **Live Frontend:** https://hema-cord-blood-donation-camp-manag.vercel.app/
+- **Live Production App:** https://hema-cord-blood-donation-camp-manag.vercel.app/
 - **Backend API & DB Handoff:** [`server/README.md`](./server/README.md) · [`server/DATABASE_HANDOFF.md`](./server/DATABASE_HANDOFF.md)
 
 ---
@@ -10,9 +10,11 @@ Full-stack web application built with **React + Vite** (frontend) and **Node.js 
 ## Project Structure
 
 ```text
+├── api/          # Vercel serverless entry (routes /api/* to Express app)
 ├── src/          # React 18 + Vite frontend (pages, forms, donor/organizer/admin portals)
 ├── server/       # Node.js + Express REST API + Prisma PostgreSQL schema & seed
-└── render.yaml   # One-click Render Blueprint for backend deployment
+├── vercel.json   # Vercel rewrites for /api/* and React Router SPA fallback
+└── render.yaml   # Optional Render Blueprint for standalone backend deploy
 ```
 
 ---
@@ -43,6 +45,14 @@ Full-stack web application built with **React + Vite** (frontend) and **Node.js 
    npm run dev      # development server on http://localhost:5173
    npm run build    # production build in dist/
    ```
+
+---
+
+## Production Deployment (Vercel + Neon)
+
+- **Database:** PostgreSQL hosted on **Neon** (`npx prisma db push && npm run prisma:seed`).
+- **Vercel Environment Variables:** `DATABASE_URL` and `JWT_SECRET` (frontend automatically calls `/api/*` on the same domain).
+- **Build Command:** `npm run vercel-build` (`prisma generate --schema=server/prisma/schema.prisma && vite build`).
 
 ---
 
