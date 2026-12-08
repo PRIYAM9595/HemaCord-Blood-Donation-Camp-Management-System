@@ -19,9 +19,18 @@ Full-stack web application built with **React + Vite** (frontend) and **Node.js 
 
 ---
 
-## Local Development Setup
+## Run Locally After Cloning or Downloading ZIP
 
-### 1. Start the Backend (`server/`)
+> **Prerequisites:** [Node.js](https://nodejs.org/) (v18+) and a PostgreSQL database (local PostgreSQL or a free [Neon](https://neon.tech) database).
+
+### 1. Get the Code
+```bash
+git clone https://github.com/PRIYAM9595/HemaCord-Blood-Donation-Camp-Management-System.git
+cd HemaCord-Blood-Donation-Camp-Management-System
+```
+*(Or click **Code → Download ZIP** on GitHub, unzip it, and open the folder in VS Code.)*
+
+### 2. Start the Backend (`server/`)
 1. Copy `server/.env.example` to `server/.env` and set your PostgreSQL `DATABASE_URL` and `JWT_SECRET`.
    *(If your database password contains special characters like `@`, URL-encode them, e.g. `@` → `%40`.)*
 2. Install dependencies, push the schema, seed demo data, and start the API:
@@ -32,9 +41,11 @@ Full-stack web application built with **React + Vite** (frontend) and **Node.js 
    npm run prisma:seed
    npm run dev
    ```
-   The API runs on `http://localhost:5000` (health check: `GET /api/health`).
+   The backend runs on `http://localhost:5000` (health check: `GET /api/health`).
+   To inspect or edit database tables visually, run `npx prisma studio` inside `server/`.
 
-### 2. Start the Frontend (root folder)
+### 3. Start the Frontend (root folder)
+Open a second terminal in the project root folder:
 1. Create a `.env` file in the root folder:
    ```env
    VITE_API_URL=http://localhost:5000
