@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { apiRequest } from "../api/client";
 import { authStore, useAuth } from "./authStore";
 import { dashboardPaths, demoUsers, loginRoles } from "./data";
 import { PageHero } from "../components/PageHero";
@@ -25,19 +26,26 @@ function LoginPage() {
   }, [a]);
   const cur = loginRoles.find((item) => item.id === role);
   const demo = demoUsers[role];
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
     setErr("");
-    if (email.trim().toLowerCase() !== demo.email || pw !== demo.password) {
-      setErr("Incorrect email or password for the " + cur.label + " account.");
-      return;
-    }
     setBusy(true);
-    setTimeout(() => {
-      const { password, ...session } = demo;
-      authStore.set(session);
-      nav(dashboardPaths[role]);
-    }, 600);
+    try {
+      const { token, user } = await apiRequest("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password: pw,
+          role,
+        }),
+      });
+      authStore.set({ ...user, token });
+      nav(dashboardPaths[user.role]);
+    } catch (error) {
+      setErr(error.message || "Incorrect email or password for the " + cur.label + " account.");
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <>

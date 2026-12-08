@@ -1,79 +1,98 @@
-import { useState } from "react";
-import { campRequests, organisations, portalCamps, portalDonors } from "./data";
-import { bloodGroupSplit, formatDate, formatNumber, sortBy, sumBy } from "./utils";
+import { useEffect, useState } from "react";
+import { apiRequest } from "../api/client";
+import { formatDate, formatNumber } from "./utils";
 import { PageHero } from "../components/PageHero";
 import { BarChart, LogoutButton, SectionHead, StatCard } from "./components";
 
-export /* ---------- admin dashboard ---------- */
-function AdminDashboard() {
+export function AdminDashboard() {
   const [tab, setTab] = useState("overview");
   const [qCamp, setQCamp] = useState("");
   const [city, setCity] = useState("All");
-  const [campSort, setCampSort] = useState("default");
   const [qDonor, setQDonor] = useState("");
-  const [qOrg, setQOrg] = useState("");
-  const [orgCity, setOrgCity] = useState("All");
-  const [orgSort, setOrgSort] = useState("default");
-  const [reqs, setReqs] = useState(
-    campRequests.map((item) => ({
-      ...item,
-      state: "pending",
-    })),
-  );
-  const done = portalCamps.filter((item) => item.status === "Completed");
-  const up = portalCamps.filter((item) => item.status === "Upcoming");
-  const pending = reqs.filter((item) => item.state === "pending").length;
-  const cities = ["All", ...Array.from(new Set(portalCamps.map((item) => item.city)))];
-  const orgOf = (id) => organisations.find((item) => item.id === id);
-  const camps = sortBy(
-    portalCamps.filter(
-      (item) =>
-        (city === "All" || item.city === city) &&
-        (item.name + " " + orgOf(item.orgId).org).toLowerCase().includes(qCamp.toLowerCase()),
-    ),
-    campSort,
-    {
-      name: (item) => item.name,
-      units: (item) => (item.status === "Completed" ? item.units : null),
-      crowd: (item) => (item.status === "Completed" ? item.crowd : null),
-      date: (item) => item.date,
-    },
-  );
-  const orgCities = ["All", ...Array.from(new Set(organisations.map((item) => item.city)))];
-  const orgRows = sortBy(
-    organisations
-      .filter(
-        (item) =>
-          (orgCity === "All" || item.city === orgCity) &&
-          (item.org + " " + item.contact + " " + item.type)
-            .toLowerCase()
-            .includes(qOrg.toLowerCase()),
-      )
-      .map((item) => {
-        const l = portalCamps.filter((entry) => entry.orgId === item.id);
-        return { ...item, campCount: l.length, units: sumBy(l, "units") };
-      }),
-    orgSort,
-    {
-      org: (item) => item.org,
-      camps: (item) => item.campCount,
-      units: (item) => item.units,
-    },
-  );
-  const donors = portalDonors.filter((item) =>
-    (item.name + " " + item.city + " " + item.group).toLowerCase().includes(qDonor.toLowerCase()),
-  );
-  const byCity = Array.from(new Set(done.map((item) => item.city))).map((item) => {
-    const l = done.filter((entry) => entry.city === item);
-    return {
-      label: item,
-      a: sumBy(l, "crowd"),
-      b: sumBy(l, "units"),
+  const [overview, setOverview] = useState(null);
+  const [allCamps, setAllCamps] = useState([]);
+  const [allDonors, setAllDonors] = useState([]);
+  const [orgs, setOrgs] = useState([]);
+  const [reqs, setReqs] = useState([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const [ov, campsData, donorsData, orgsData, reqsData] = await Promise.all([
+          apiRequest("/api/admin/overview"),
+          apiRequest("/api/camps"),
+          apiRequest("/api/donors"),
+          apiRequest("/api/organizations"),
+          apiRequest("/api/camp-requests"),
+        ]);
+        if (!active) return;
+        setOverview(ov);
+        setAllCamps(campsData);
+        setAllDonors(donorsData);
+        setOrgs(orgsData);
+        setReqs(reqsData);
+      } catch (err) {
+        if (active) setError(err.message);
+      }
+    }
+    load();
+    return () => {
+      active = false;
     };
-  });
-  const totalUnits = sumBy(done, "units");
-  const groups = bloodGroupSplit(totalUnits);
-  const gmax = Math.max(...groups.map((item) => item[1]));
+  }, []);
+
+  async function decideRequest(id, status) {
+    setError("");
+    try {
+      const result = await apiRequest(`/api/camp-requests/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status,
+          createCamp: status === "approved",
+        }),
+      });
+      setReqs((prev) =>
+        prev.map((entry) => (entry.id === id ? { ...entry, state: status } : entry)),
+      );
+      if (result?.createdCamp) {
+        const updatedCamps = await apiRequest("/api/camps");
+        setAllCamps(updatedCamps);
+      }
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  const pending = reqs.filter((item) => item.state === "pending").length;
+  const cities = ["All", ...Array.from(new Set(allCamps.map((item) => item.city)))];
+  const camps = allCamps.filter(
+    (item) =>
+      (city === "All" || item.city === city) &&
+      `${item.name} ${item.org}`.toLowerCase().includes(qCamp.toLowerCase()),
+  );
+  const donors = allDonors.filter((item) =>
+    `${item.name} ${item.city} ${item.group}`.toLowerCase().includes(qDonor.toLowerCase()),
+  );
+
+  const byCity = (overview?.byCity || []).map((item) => ({
+    label: item.label,
+    a: item.crowd,
+    b: item.units,
+  }));
+  const groups = overview?.byBloodGroup || [];
+  const gmax = Math.max(1, ...groups.map((item) => item[1]));
+  const stats = overview?.stats || {
+    campsCompleted: 0,
+    campsUpcoming: 0,
+    totalCrowd: 0,
+    unitsCollected: 0,
+    registeredDonors: 0,
+    organizations: 0,
+    pendingRequests: pending,
+  };
+
   const tabs = [
     ["overview", "Overview"],
     ["camps", "Camps"],
@@ -81,6 +100,7 @@ function AdminDashboard() {
     ["orgs", "Organisations"],
     ["requests", "Camp requests" + (pending ? " (" + pending + ")" : "")],
   ];
+
   return (
     <>
       <PageHero
@@ -92,6 +112,11 @@ function AdminDashboard() {
       </PageHero>
       <section className="section">
         <div className="container">
+          {error && (
+            <div className="hc-err" role="alert" style={{ marginBottom: "1rem" }}>
+              {error}
+            </div>
+          )}
           <div className="hc-tabs hc-tabs--scroll" role="tablist">
             {tabs.map(([id, l]) => (
               <button
@@ -111,13 +136,13 @@ function AdminDashboard() {
               <div className="hc-stats hc-stats--6">
                 <StatCard
                   label="Camps completed"
-                  value={done.length}
-                  sub={up.length + " upcoming"}
+                  value={stats.campsCompleted}
+                  sub={stats.campsUpcoming + " upcoming"}
                 />
-                <StatCard label="Total crowd" value={formatNumber(sumBy(done, "crowd"))} />
-                <StatCard label="Units collected" value={formatNumber(totalUnits)} />
-                <StatCard label="Registered donors" value={portalDonors.length} sub="Sample list" />
-                <StatCard label="Organisations" value={organisations.length} />
+                <StatCard label="Total crowd" value={formatNumber(stats.totalCrowd)} />
+                <StatCard label="Units collected" value={formatNumber(stats.unitsCollected)} />
+                <StatCard label="Registered donors" value={stats.registeredDonors} sub="Live DB" />
+                <StatCard label="Organisations" value={stats.organizations} />
                 <StatCard label="Pending requests" value={pending} />
               </div>
               <div className="hc-two">
@@ -168,21 +193,6 @@ function AdminDashboard() {
                     <option key={item}>{item}</option>
                   ))}
                 </select>
-                <select
-                  aria-label="Sort camps"
-                  value={campSort}
-                  onChange={(event) => setCampSort(event.target.value)}
-                >
-                  <option value="default">Sort: Default</option>
-                  <option value="name-asc">Camp name (A → Z)</option>
-                  <option value="name-desc">Camp name (Z → A)</option>
-                  <option value="units-asc">Units (Low → High)</option>
-                  <option value="units-desc">Units (High → Low)</option>
-                  <option value="crowd-asc">Crowd (Low → High)</option>
-                  <option value="crowd-desc">Crowd (High → Low)</option>
-                  <option value="date-desc">Date (Newest first)</option>
-                  <option value="date-asc">Date (Oldest first)</option>
-                </select>
               </div>
               <div className="hc-table-wrap">
                 <table className="hc-table">
@@ -203,7 +213,7 @@ function AdminDashboard() {
                         <td>
                           <strong>{item.name}</strong>
                         </td>
-                        <td>{orgOf(item.orgId).org}</td>
+                        <td>{item.org}</td>
                         <td>{item.city}</td>
                         <td>{formatDate(item.date)}</td>
                         <td>{item.status === "Completed" ? formatNumber(item.crowd) : "–"}</td>
@@ -255,7 +265,7 @@ function AdminDashboard() {
                   </thead>
                   <tbody>
                     {donors.map((item) => (
-                      <tr key={item.name}>
+                      <tr key={item.id || item.email}>
                         <td>
                           <strong>{item.name}</strong>
                         </td>
@@ -265,7 +275,7 @@ function AdminDashboard() {
                         <td>{item.city}</td>
                         <td>{item.phone}</td>
                         <td>{item.donations}</td>
-                        <td>{formatDate(item.last)}</td>
+                        <td>{item.last ? formatDate(item.last) : "–"}</td>
                       </tr>
                     ))}
                     {donors.length === 0 && (
@@ -283,31 +293,6 @@ function AdminDashboard() {
 
           {tab === "orgs" && (
             <div className="hc-card">
-              <div className="hc-filters">
-                <input
-                  placeholder="Search organisation, contact or type…"
-                  value={qOrg}
-                  onChange={(event) => setQOrg(event.target.value)}
-                />
-                <select value={orgCity} onChange={(event) => setOrgCity(event.target.value)}>
-                  {orgCities.map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Sort organisations"
-                  value={orgSort}
-                  onChange={(event) => setOrgSort(event.target.value)}
-                >
-                  <option value="default">Sort: Default</option>
-                  <option value="org-asc">Organisation (A → Z)</option>
-                  <option value="org-desc">Organisation (Z → A)</option>
-                  <option value="camps-asc">Camps (Low → High)</option>
-                  <option value="camps-desc">Camps (High → Low)</option>
-                  <option value="units-asc">Units collected (Low → High)</option>
-                  <option value="units-desc">Units collected (High → Low)</option>
-                </select>
-              </div>
               <div className="hc-table-wrap">
                 <table className="hc-table">
                   <thead>
@@ -321,7 +306,7 @@ function AdminDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {orgRows.map((item) => (
+                    {orgs.map((item) => (
                       <tr key={item.id}>
                         <td>
                           <strong>{item.org}</strong>
@@ -329,17 +314,10 @@ function AdminDashboard() {
                         <td>{item.type}</td>
                         <td>{item.contact}</td>
                         <td>{item.city}</td>
-                        <td>{item.campCount}</td>
-                        <td>{formatNumber(item.units)}</td>
+                        <td>{item.campsCount}</td>
+                        <td>{formatNumber(item.unitsCollected)}</td>
                       </tr>
                     ))}
-                    {orgRows.length === 0 && (
-                      <tr>
-                        <td colSpan="6" className="hc-empty">
-                          No organisations match your search.
-                        </td>
-                      </tr>
-                    )}
                   </tbody>
                 </table>
               </div>
@@ -375,42 +353,20 @@ function AdminDashboard() {
                     </span>
                   </div>
                   <p className="hc-camp__date">
-                    Preferred date: {formatDate(item.date)} · Expected crowd:{" "}
+                    Preferred date: {item.date ? formatDate(item.date) : "TBD"} · Expected crowd:{" "}
                     {formatNumber(item.expected)}
                   </p>
                   {item.state === "pending" && (
                     <div className="hc-actions">
                       <button
                         className="btn btn--primary btn--sm"
-                        onClick={() =>
-                          setReqs(
-                            reqs.map((entry) =>
-                              entry.id === item.id
-                                ? {
-                                    ...entry,
-                                    state: "approved",
-                                  }
-                                : entry,
-                            ),
-                          )
-                        }
+                        onClick={() => decideRequest(item.id, "approved")}
                       >
                         Approve
                       </button>
                       <button
                         className="btn btn--ghost btn--sm"
-                        onClick={() =>
-                          setReqs(
-                            reqs.map((entry) =>
-                              entry.id === item.id
-                                ? {
-                                    ...entry,
-                                    state: "declined",
-                                  }
-                                : entry,
-                            ),
-                          )
-                        }
+                        onClick={() => decideRequest(item.id, "declined")}
                       >
                         Decline
                       </button>
@@ -418,6 +374,7 @@ function AdminDashboard() {
                   )}
                 </div>
               ))}
+              {reqs.length === 0 && <p className="hc-empty">No camp requests yet.</p>}
             </div>
           )}
         </div>

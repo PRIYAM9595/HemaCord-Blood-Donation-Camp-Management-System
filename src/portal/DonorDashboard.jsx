@@ -1,38 +1,105 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { apiRequest } from "../api/client";
 import { authStore } from "./authStore";
-import { demoUsers, donorHistory, organisations, portalCamps } from "./data";
-import { formatDate, sumBy } from "./utils";
+import { demoUsers } from "./data";
+import { formatDate } from "./utils";
 import { PageHero } from "../components/PageHero";
 import { LogoutButton, SectionHead, StatCard } from "./components";
 import { Reveal } from "../components/Reveal";
 
-export /* ---------- donor dashboard ---------- */
-function DonorDashboard() {
+export function DonorDashboard() {
   const a = authStore.get() || demoUsers.donor;
-  const [reg, setReg] = useState({});
-  const total = sumBy(donorHistory, "units");
-  const last = donorHistory[donorHistory.length - 1];
-  const next = new Date(last.date + "T00:00:00");
-  next.setDate(next.getDate() + 90);
-  const days = Math.ceil((next - new Date()) / 86400000);
-  const eligible = days <= 0;
-  const upcoming = portalCamps
-    .filter((item) => item.status === "Upcoming")
-    .sort(
-      (x, y) =>
-        (x.city === a.city ? -1 : 0) - (y.city === a.city ? -1 : 0) || x.date.localeCompare(y.date),
-    );
+  const [profile, setProfile] = useState(null);
+  const [upcoming, setUpcoming] = useState([]);
+  const [appointments, setAppointments] = useState({});
+  const [error, setError] = useState("");
+  const [busyCampId, setBusyCampId] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const [me, camps, myAppts] = await Promise.all([
+          apiRequest("/api/donors/me"),
+          apiRequest("/api/camps?status=Upcoming"),
+          apiRequest("/api/appointments/me"),
+        ]);
+        if (!active) return;
+        setProfile(me);
+        const sorted = [...camps].sort(
+          (x, y) =>
+            (x.city === me.city ? -1 : 0) - (y.city === me.city ? -1 : 0) ||
+            x.date.localeCompare(y.date),
+        );
+        setUpcoming(sorted);
+        const map = {};
+        for (const appt of myAppts) {
+          if (appt.bookingStatus === "booked") {
+            map[appt.campId] = appt.id;
+          }
+        }
+        setAppointments(map);
+      } catch (err) {
+        if (active) setError(err.message);
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const donor = profile || a;
+  const history = profile?.history || [];
+  const total = profile?.totalUnits ?? 0;
+  const eligible = profile?.eligibility?.eligible ?? true;
+  const days = profile?.eligibility?.daysRemaining ?? 0;
+  const nextDate = profile?.eligibility?.nextEligibleDate;
+
+  async function toggleBooking(campId) {
+    setError("");
+    setBusyCampId(campId);
+    try {
+      const existingApptId = appointments[campId];
+      if (existingApptId) {
+        await apiRequest(`/api/appointments/${existingApptId}/cancel`, {
+          method: "PATCH",
+        });
+        setAppointments((prev) => {
+          const copy = { ...prev };
+          delete copy[campId];
+          return copy;
+        });
+      } else {
+        const created = await apiRequest("/api/appointments", {
+          method: "POST",
+          body: JSON.stringify({ campId, timeSlot: "10:00 AM - 11:00 AM" }),
+        });
+        setAppointments((prev) => ({ ...prev, [campId]: created.id }));
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyCampId("");
+    }
+  }
+
   return (
     <>
       <PageHero
         eyebrow="Donor Dashboard"
-        title={"Welcome back, " + a.name.split(" ")[0]}
+        title={"Welcome back, " + donor.name.split(" ")[0]}
         subtitle="Thank you for being a lifesaver. Here is a look at your giving journey with HemaCord."
       >
         <LogoutButton />
       </PageHero>
       <section className="section">
         <div className="container">
+          {error && (
+            <div className="hc-err" role="alert" style={{ marginBottom: "1rem" }}>
+              {error}
+            </div>
+          )}
           <div className="hc-stats">
             <StatCard label="Donations made" value={total} sub="Since you joined" />
             <StatCard
@@ -40,10 +107,10 @@ function DonorDashboard() {
               value={"Up to " + total * 3}
               sub="1 unit helps up to 3 patients"
             />
-            <StatCard label="Blood group" value={a.group} sub={a.city} />
+            <StatCard label="Blood group" value={donor.group || "–"} sub={donor.city || ""} />
             <StatCard
               label="Next eligible date"
-              value={eligible ? "Now" : formatDate(next.toISOString().slice(0, 10))}
+              value={eligible ? "Now" : nextDate ? formatDate(nextDate) : "Now"}
               sub={eligible ? "You can donate today" : "In " + days + " days"}
             />
           </div>
@@ -76,8 +143,8 @@ function DonorDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {[...donorHistory].reverse().map((item) => (
-                      <tr key={item.date}>
+                    {[...history].reverse().map((item) => (
+                      <tr key={item.id || item.date}>
                         <td>{formatDate(item.date)}</td>
                         <td>{item.camp}</td>
                         <td>{item.city}</td>
@@ -85,6 +152,13 @@ function DonorDashboard() {
                         <td>{item.units}</td>
                       </tr>
                     ))}
+                    {history.length === 0 && (
+                      <tr>
+                        <td colSpan="5" className="hc-empty">
+                          No donations recorded yet.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -94,23 +168,23 @@ function DonorDashboard() {
               <dl className="hc-dl">
                 <div>
                   <dt>Name</dt>
-                  <dd>{a.name}</dd>
+                  <dd>{donor.name}</dd>
                 </div>
                 <div>
                   <dt>Email</dt>
-                  <dd>{a.email}</dd>
+                  <dd>{donor.email}</dd>
                 </div>
                 <div>
                   <dt>Phone</dt>
-                  <dd>{a.phone}</dd>
+                  <dd>{donor.phone || "–"}</dd>
                 </div>
                 <div>
                   <dt>City</dt>
-                  <dd>{a.city}</dd>
+                  <dd>{donor.city || "–"}</dd>
                 </div>
                 <div>
                   <dt>Blood group</dt>
-                  <dd>{a.group}</dd>
+                  <dd>{donor.group || "–"}</dd>
                 </div>
               </dl>
             </Reveal>
@@ -119,30 +193,30 @@ function DonorDashboard() {
           <SectionHead eyebrow="Be a hero again" title="Upcoming camps near you" />
           <div className="hc-camps">
             {upcoming.map((item) => {
-              const org = organisations.find((entry) => entry.id === item.orgId);
-              const near = item.city === a.city;
+              const near = item.city === donor.city;
+              const isBooked = Boolean(appointments[item.id]);
               return (
                 <Reveal key={item.id} className="hc-camp">
                   <div className="hc-camp__top">
                     <div>
                       <h3>{item.name}</h3>
                       <p>
-                        {org.org} · {item.city}
+                        {item.org} · {item.city}
                       </p>
                     </div>
                     {near && <span className="hc-pill">In your city</span>}
                   </div>
                   <p className="hc-camp__date">{formatDate(item.date)}</p>
                   <button
-                    className={"btn btn--sm " + (reg[item.id] ? "btn--ghost" : "btn--primary")}
-                    onClick={() =>
-                      setReg({
-                        ...reg,
-                        [item.id]: !reg[item.id],
-                      })
-                    }
+                    className={"btn btn--sm " + (isBooked ? "btn--ghost" : "btn--primary")}
+                    disabled={busyCampId === item.id}
+                    onClick={() => toggleBooking(item.id)}
                   >
-                    {reg[item.id] ? "Registered ✓ (tap to cancel)" : "Register for this camp"}
+                    {busyCampId === item.id
+                      ? "Updating…"
+                      : isBooked
+                        ? "Registered ✓ (tap to cancel)"
+                        : "Register for this camp"}
                   </button>
                 </Reveal>
               );
@@ -153,5 +227,3 @@ function DonorDashboard() {
     </>
   );
 }
-
-/* ---------- organizer dashboard ---------- */

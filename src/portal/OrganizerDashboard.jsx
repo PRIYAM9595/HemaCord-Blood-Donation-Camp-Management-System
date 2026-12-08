@@ -1,6 +1,8 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { apiRequest } from "../api/client";
 import { authStore } from "./authStore";
-import { demoUsers, portalCamps } from "./data";
+import { demoUsers } from "./data";
 import { formatNumber, percent, sumBy } from "./utils";
 import { PageHero } from "../components/PageHero";
 import { BarChart, CampCard, LogoutButton, SectionHead, StatCard } from "./components";
@@ -8,24 +10,52 @@ import { Reveal } from "../components/Reveal";
 
 export function OrganizerDashboard() {
   const a = authStore.get() || demoUsers.organizer;
-  const mine = portalCamps.filter((item) => item.orgId === a.orgId);
+  const [mine, setMine] = useState([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const query = a.orgId ? `?orgId=${encodeURIComponent(a.orgId)}` : "";
+        const camps = await apiRequest(`/api/camps${query}`);
+        if (active) setMine(camps);
+      } catch (err) {
+        if (active) setError(err.message);
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, [a.orgId]);
+
   const done = mine.filter((item) => item.status === "Completed");
   const up = mine.filter((item) => item.status === "Upcoming");
   const crowd = sumBy(done, "crowd");
   const units = sumBy(done, "units");
+
   return (
     <>
       <PageHero
         eyebrow="Camp Organizer Portal"
         title={"Welcome, " + a.name.split(" ")[0]}
         subtitle={
-          a.org + " · " + a.city + ". See how your camps performed: crowd, donations and impact."
+          (a.org || "Your Organisation") +
+          " · " +
+          (a.city || "") +
+          ". See how your camps performed: crowd, donations and impact."
         }
       >
         <LogoutButton />
       </PageHero>
       <section className="section">
         <div className="container">
+          {error && (
+            <div className="hc-err" role="alert" style={{ marginBottom: "1rem" }}>
+              {error}
+            </div>
+          )}
           <div className="hc-stats">
             <StatCard label="Camps organised" value={done.length} sub={up.length + " upcoming"} />
             <StatCard label="Total crowd" value={formatNumber(crowd)} sub="Across all camps" />
@@ -95,5 +125,3 @@ export function OrganizerDashboard() {
     </>
   );
 }
-
-/* ---------- admin dashboard ---------- */
