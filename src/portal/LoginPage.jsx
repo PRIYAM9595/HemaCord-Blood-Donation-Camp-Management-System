@@ -126,8 +126,8 @@ function LoginPage() {
             <span className="eyebrow">Demo access</span>
             <h3>Try the {cur.label} dashboard</h3>
             <p>
-              This is a demo portal. Sign-in is simulated in your browser and all numbers are sample
-              data.
+              Sign in with a seeded account below. Authentication and all dashboard data are served
+              live from the backend API and PostgreSQL.
             </p>
             <dl>
               <div>

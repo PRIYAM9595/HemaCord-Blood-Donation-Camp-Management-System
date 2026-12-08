@@ -2,14 +2,13 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api/client";
 import { authStore } from "./authStore";
-import { demoUsers } from "./data";
 import { formatNumber, percent, sumBy } from "./utils";
 import { PageHero } from "../components/PageHero";
 import { BarChart, CampCard, LogoutButton, SectionHead, StatCard } from "./components";
 import { Reveal } from "../components/Reveal";
 
 export function OrganizerDashboard() {
-  const a = authStore.get() || demoUsers.organizer;
+  const a = authStore.get() || { name: "Organizer", org: "", city: "", orgId: "" };
   const [mine, setMine] = useState([]);
   const [error, setError] = useState("");
 

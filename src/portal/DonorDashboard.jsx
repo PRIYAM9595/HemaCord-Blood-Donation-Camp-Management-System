@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
 import { authStore } from "./authStore";
-import { demoUsers } from "./data";
 import { formatDate } from "./utils";
 import { PageHero } from "../components/PageHero";
 import { LogoutButton, SectionHead, StatCard } from "./components";
 import { Reveal } from "../components/Reveal";
 
 export function DonorDashboard() {
-  const a = authStore.get() || demoUsers.donor;
+  const a = authStore.get() || { name: "Donor", email: "", city: "", group: "" };
   const [profile, setProfile] = useState(null);
   const [upcoming, setUpcoming] = useState([]);
   const [appointments, setAppointments] = useState({});
