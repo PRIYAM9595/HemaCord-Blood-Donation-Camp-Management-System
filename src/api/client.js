@@ -1,6 +1,6 @@
 import { authStore } from "../portal/authStore";
 
-const BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/$/, "");
+const BASE_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 
 export async function apiRequest(path, options = {}) {
   const session = authStore.get();
