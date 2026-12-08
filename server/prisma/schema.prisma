@@ -1,0 +1,256 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  donor
+  organizer
+  admin
+}
+
+enum BloodGroup {
+  A_POS  @map("A+")
+  A_NEG  @map("A-")
+  B_POS  @map("B+")
+  B_NEG  @map("B-")
+  AB_POS @map("AB+")
+  AB_NEG @map("AB-")
+  O_POS  @map("O+")
+  O_NEG  @map("O-")
+}
+
+enum EligibilityStatus {
+  eligible
+  recovering
+  deferred
+}
+
+enum OrgType {
+  College
+  Corporate
+  RWA
+  Other
+}
+
+enum CampRequestStatus {
+  pending
+  approved
+  declined
+}
+
+enum CampStatus {
+  Upcoming
+  Completed
+  Cancelled
+}
+
+enum BookingStatus {
+  booked
+  cancelled
+  completed
+}
+
+enum DonationStatus {
+  completed
+  deferred
+}
+
+enum VolunteerStatus {
+  pending
+  accepted
+  rejected
+}
+
+model User {
+  id                   String               @id @default(cuid()) @map("user_id")
+  fullName             String               @map("full_name")
+  email                String               @unique
+  passwordHash         String               @map("password_hash")
+  role                 UserRole             @default(donor)
+  createdAt            DateTime             @default(now()) @map("created_at")
+  updatedAt            DateTime             @updatedAt @map("updated_at")
+
+  donorProfile         DonorProfile?
+  organizationMembers  OrganizationMember[]
+  volunteerApplications VolunteerApplication[]
+
+  @@map("users")
+}
+
+model DonorProfile {
+  id                String            @id @default(cuid()) @map("donor_id")
+  userId            String            @unique @map("user_id")
+  bloodGroup        BloodGroup        @map("blood_group")
+  city              String
+  phone             String
+  dob               DateTime?
+  gender            String?
+  eligibilityStatus EligibilityStatus @default(eligible) @map("eligibility_status")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointments      Appointment[]
+  donations         Donation[]
+
+  @@index([city])
+  @@index([bloodGroup])
+  @@map("donor_profiles")
+}
+
+model Organization {
+  id          String               @id @default(cuid()) @map("org_id")
+  orgName     String               @map("org_name")
+  orgType     OrgType              @default(College) @map("org_type")
+  city        String
+  contactName String               @map("contact_name")
+  createdAt   DateTime             @default(now()) @map("created_at")
+
+  members     OrganizationMember[]
+  campRequests CampRequest[]
+  camps       Camp[]
+
+  @@map("organizations")
+}
+
+model OrganizationMember {
+  id        String       @id @default(cuid()) @map("member_id")
+  orgId     String       @map("org_id")
+  userId    String       @map("user_id")
+  role      String       @default("organizer")
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId])
+  @@map("organization_members")
+}
+
+model CampRequest {
+  id               String            @id @default(cuid()) @map("request_id")
+  orgId            String?           @map("org_id")
+  requesterName    String            @map("requester_name")
+  requesterEmail   String            @map("requester_email")
+  requesterPhone   String            @map("requester_phone")
+  organisationName String            @map("organisation_name")
+  orgType          OrgType           @default(Other) @map("org_type")
+  city             String
+  state            String?
+  preferredDate    DateTime?         @map("preferred_date")
+  expectedCrowd    Int               @default(100) @map("expected_crowd")
+  info             String?
+  status           CampRequestStatus @default(pending)
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  organization     Organization?     @relation(fields: [orgId], references: [id], onDelete: SetNull)
+  camp             Camp?
+
+  @@index([status])
+  @@map("camp_requests")
+}
+
+model Camp {
+  id              String        @id @default(cuid()) @map("camp_id")
+  requestId       String?       @unique @map("request_id")
+  orgId           String        @map("org_id")
+  name            String        @map("camp_name")
+  venue           String
+  city            String
+  bloodBank       String        @map("blood_bank")
+  campDate        DateTime      @map("camp_date")
+  capacity        Int           @default(200)
+  expectedCrowd   Int           @default(200) @map("expected_crowd")
+  actualCrowd     Int           @default(0) @map("actual_crowd")
+  unitsCollected  Int           @default(0) @map("units_collected")
+  deferredCount   Int           @default(0) @map("deferred_count")
+  firstTimeDonors Int           @default(0) @map("first_time_donors")
+  status          CampStatus    @default(Upcoming)
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  request         CampRequest?  @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  organization    Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  appointments    Appointment[]
+  donations       Donation[]
+
+  @@index([status, campDate])
+  @@index([city])
+  @@map("camps")
+}
+
+model Appointment {
+  id            String        @id @default(cuid()) @map("appt_id")
+  donorId       String        @map("donor_id")
+  campId        String        @map("camp_id")
+  timeSlot      String        @map("time_slot")
+  bookingStatus BookingStatus @default(booked) @map("booking_status")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  donor         DonorProfile  @relation(fields: [donorId], references: [id], onDelete: Cascade)
+  camp          Camp          @relation(fields: [campId], references: [id], onDelete: Cascade)
+  donation      Donation?
+
+  @@index([donorId, campId, bookingStatus])
+  @@map("appointments")
+}
+
+model Donation {
+  id           String         @id @default(cuid()) @map("donation_id")
+  apptId       String?        @unique @map("appt_id")
+  donorId      String         @map("donor_id")
+  campId       String         @map("camp_id")
+  donationDate DateTime       @default(now()) @map("donation_date")
+  units        Int            @default(1)
+  status       DonationStatus @default(completed)
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  appointment  Appointment?   @relation(fields: [apptId], references: [id], onDelete: SetNull)
+  donor        DonorProfile   @relation(fields: [donorId], references: [id], onDelete: Cascade)
+  camp         Camp           @relation(fields: [campId], references: [id], onDelete: Cascade)
+
+  @@index([donorId, donationDate])
+  @@map("donations")
+}
+
+model VolunteerApplication {
+  id              String          @id @default(cuid()) @map("application_id")
+  userId          String?         @map("user_id")
+  fullName        String          @map("full_name")
+  email           String
+  phone           String
+  education       String
+  gradYear        String          @map("grad_year")
+  organization    String
+  city            String
+  whyHemaCord     String          @map("why_hemacord")
+  referralSource  String          @map("referral_source")
+  personalContact String?         @map("personal_contact")
+  experience      String?
+  preferredRole   String          @default("Camp Volunteer") @map("preferred_role")
+  status          VolunteerStatus @default(pending)
+  createdAt       DateTime        @default(now()) @map("created_at")
+
+  user            User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("volunteer_applications")
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid()) @map("message_id")
+  name      String
+  email     String
+  phone     String
+  city      String
+  message   String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("contact_messages")
+}
