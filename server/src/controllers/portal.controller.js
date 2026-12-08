@@ -131,10 +131,18 @@ export const recordDonation = asyncHandler(async (req, res) => {
   const { apptId, donorId, campId, donationDate, units, status } = req.body;
 
   const donation = await prisma.$transaction(async (tx) => {
+    const camp = await tx.camp.findUnique({ where: { id: campId } });
+    if (!camp) {
+      throw new AppError(404, "CAMP_NOT_FOUND", "Camp not found.");
+    }
+    if (req.user.role === "organizer" && camp.orgId !== req.user.orgId) {
+      throw new AppError(403, "FORBIDDEN", "You can only record donations for your own organization's camps.");
+    }
+
     if (apptId) {
       const appt = await tx.appointment.findUnique({ where: { id: apptId } });
-      if (!appt) {
-        throw new AppError(404, "APPOINTMENT_NOT_FOUND", "Appointment not found.");
+      if (!appt || appt.donorId !== donorId || appt.campId !== campId) {
+        throw new AppError(404, "APPOINTMENT_NOT_FOUND", "Matching appointment not found.");
       }
       await tx.appointment.update({
         where: { id: apptId },

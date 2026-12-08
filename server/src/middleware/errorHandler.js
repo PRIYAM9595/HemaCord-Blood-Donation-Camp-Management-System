@@ -12,6 +12,16 @@ export function notFoundHandler(req, res) {
 }
 
 export function errorHandler(err, _req, res, _next) {
+  if (err instanceof Prisma.PrismaClientValidationError) {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Invalid query or field value provided.",
+      },
+    });
+  }
+
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === "P2002") {
       return res.status(409).json({
@@ -19,6 +29,15 @@ export function errorHandler(err, _req, res, _next) {
         error: {
           code: "CONFLICT",
           message: "A record with this unique value already exists.",
+        },
+      });
+    }
+    if (err.code === "P2003") {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "INVALID_REFERENCE",
+          message: "Referenced record does not exist.",
         },
       });
     }

@@ -30,6 +30,15 @@ export function createApp() {
     app.use(morgan("dev"));
   }
 
+  app.get("/", (_req, res) => {
+    res.json({
+      success: true,
+      service: "HemaCord Back-End API",
+      health: "/api/health",
+      camps: "/api/camps",
+    });
+  });
+
   app.get("/api/health", (_req, res) => {
     res.json({ success: true, status: "ok", service: "hemacord-api" });
   });

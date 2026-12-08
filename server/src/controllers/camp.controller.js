@@ -1,8 +1,18 @@
 import { prisma } from "../config/db.js";
-import { asyncHandler } from "../utils/errors.js";
+import { AppError, asyncHandler } from "../utils/errors.js";
+
+const VALID_CAMP_STATUSES = ["Upcoming", "Completed", "Cancelled"];
 
 export const listCamps = asyncHandler(async (req, res) => {
   const { status, city, orgId, q } = req.query;
+
+  if (status && !VALID_CAMP_STATUSES.includes(status)) {
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      `Invalid camp status. Must be one of: ${VALID_CAMP_STATUSES.join(", ")}.`,
+    );
+  }
 
   const where = {
     ...(status ? { status } : {}),
