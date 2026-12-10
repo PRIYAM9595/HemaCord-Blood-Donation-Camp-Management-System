@@ -1,6 +1,6 @@
 # HemaCord Database Handoff Guide
 
-This guide is for the **Database Architect** integrating PostgreSQL with the HemaCord Express.js backend (`server/`).
+This guide is for the **Database Architect** integrating **MySQL (Aiven)** with the HemaCord Express.js backend (`server/`).
 
 ## 1. Mapping to the 9-Entity ER Model
 
@@ -25,12 +25,12 @@ All 9 entities from the Capstone-2 report are defined in [`prisma/schema.prisma`
 cd server
 npm install
 cp .env.example .env
-# Edit .env and set DATABASE_URL to your PostgreSQL connection string
+# Edit .env and set DATABASE_URL to your MySQL (Aiven) connection string (place CA cert at server/prisma/mysql-ca.pem)
 npx prisma db push
 npm run prisma:seed
 npx prisma studio
 ```
 
-- `npx prisma db push` creates all tables, enums, and indexes in PostgreSQL.
+- `npx prisma db push` creates all tables, enums, and indexes in MySQL (or run `server/database/01_HemaCord_Create_MySQL_Tables.sql`).
 - `npm run prisma:seed` populates the demo donor (`donor@hemacord.org`), organizer (`organizer@hemacord.org`), admin (`admin@hemacord.org`), organizations, camps, and sample donation history.
 - `npx prisma studio` opens a visual table browser in your browser.

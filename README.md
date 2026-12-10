@@ -1,6 +1,6 @@
 # HemaCord — Blood Donation & Camp Management Platform
 
-Full-stack web application built with **React + Vite** (frontend) and **Node.js + Express + Prisma + PostgreSQL** (backend).
+Full-stack web application built with **React + Vite** (frontend) and **Node.js + Express + Prisma + MySQL (Aiven)** (backend).
 
 - **Live Production App:** https://hema-cord-blood-donation-camp-manag.vercel.app/
 - **Backend API & DB Handoff:** [`server/README.md`](./server/README.md) · [`server/DATABASE_HANDOFF.md`](./server/DATABASE_HANDOFF.md)
@@ -59,10 +59,10 @@ Open a second terminal in the project root folder:
 
 ---
 
-## Production Deployment (Vercel + Neon)
+## Production Deployment (Vercel + Aiven MySQL)
 
-- **Database:** PostgreSQL hosted on **Neon** (`npx prisma db push && npm run prisma:seed`).
-- **Vercel Environment Variables:** `DATABASE_URL` and `JWT_SECRET` (frontend automatically calls `/api/*` on the same domain).
+- **Database:** MySQL hosted on **Aiven** (`server/prisma/mysql-ca.pem` + `npx prisma db push && npm run prisma:seed`, or `server/database/01_HemaCord_Create_MySQL_Tables.sql`).
+- **Vercel Environment Variables:** `DATABASE_URL` (with `?sslcert=mysql-ca.pem&sslaccept=strict&connection_limit=1`), `JWT_SECRET`, and `VITE_API_URL` (empty string so frontend calls `/api/*` on the same domain).
 - **Build Command:** `npm run vercel-build` (`prisma generate --schema=server/prisma/schema.prisma && vite build`).
 
 ---
