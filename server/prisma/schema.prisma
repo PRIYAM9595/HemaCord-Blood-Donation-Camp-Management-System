@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -69,7 +69,7 @@ enum VolunteerStatus {
 model User {
   id                   String               @id @default(cuid()) @map("user_id")
   fullName             String               @map("full_name")
-  email                String               @unique
+  email                String               @unique @db.VarChar(254)
   passwordHash         String               @map("password_hash")
   role                 UserRole             @default(donor)
   createdAt            DateTime             @default(now()) @map("created_at")
@@ -136,7 +136,7 @@ model CampRequest {
   id               String            @id @default(cuid()) @map("request_id")
   orgId            String?           @map("org_id")
   requesterName    String            @map("requester_name")
-  requesterEmail   String            @map("requester_email")
+  requesterEmail   String            @map("requester_email") @db.VarChar(254)
   requesterPhone   String            @map("requester_phone")
   organisationName String            @map("organisation_name")
   orgType          OrgType           @default(Other) @map("org_type")
@@ -144,7 +144,7 @@ model CampRequest {
   state            String?
   preferredDate    DateTime?         @map("preferred_date")
   expectedCrowd    Int               @default(100) @map("expected_crowd")
-  info             String?
+  info             String? @db.LongText
   status           CampRequestStatus @default(pending)
   createdAt        DateTime          @default(now()) @map("created_at")
   updatedAt        DateTime          @updatedAt @map("updated_at")
@@ -224,16 +224,16 @@ model VolunteerApplication {
   id              String          @id @default(cuid()) @map("application_id")
   userId          String?         @map("user_id")
   fullName        String          @map("full_name")
-  email           String
+  email           String @db.VarChar(254)
   phone           String
   education       String
   gradYear        String          @map("grad_year")
   organization    String
   city            String
-  whyHemaCord     String          @map("why_hemacord")
+  whyHemaCord     String          @map("why_hemacord") @db.LongText
   referralSource  String          @map("referral_source")
   personalContact String?         @map("personal_contact")
-  experience      String?
+  experience      String? @db.LongText
   preferredRole   String          @default("Camp Volunteer") @map("preferred_role")
   status          VolunteerStatus @default(pending)
   createdAt       DateTime        @default(now()) @map("created_at")
@@ -246,10 +246,10 @@ model VolunteerApplication {
 model ContactMessage {
   id        String   @id @default(cuid()) @map("message_id")
   name      String
-  email     String
+  email     String @db.VarChar(254)
   phone     String
   city      String
-  message   String?
+  message   String? @db.LongText
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("contact_messages")
